@@ -24,19 +24,19 @@ export function calculateSacksPoints({ sacksYellow = 0, sacksGreen = 0, sacksBlu
   const b = Math.max(0, parseInt(sacksBlue, 10) || 0);
 
   return (
-    y * POINTS_PER_SACK.yellow +
-    g * POINTS_PER_SACK.green +
-    b * POINTS_PER_SACK.blue
+      y * POINTS_PER_SACK.yellow +
+      g * POINTS_PER_SACK.green +
+      b * POINTS_PER_SACK.blue
   );
 }
 
 export function buildRecycleRecordPayload({
-  sacksYellow,
-  sacksGreen,
-  sacksBlue,
-  userId,
-  ecopontoId = null,
-}) {
+                                            sacksYellow,
+                                            sacksGreen,
+                                            sacksBlue,
+                                            userId,
+                                            ecopontoId = null,
+                                          }) {
   const y = Math.max(0, parseInt(sacksYellow, 10) || 0);
   const g = Math.max(0, parseInt(sacksGreen, 10) || 0);
   const b = Math.max(0, parseInt(sacksBlue, 10) || 0);
@@ -71,8 +71,8 @@ export function getBadgeProgress(totalPoints = 0) {
   }
 
   const progressRatio = next
-    ? Math.min(1, Math.max(0, (pts - current.minPoints) / (next.minPoints - current.minPoints)))
-    : 1;
+      ? Math.min(1, Math.max(0, (pts - current.minPoints) / (next.minPoints - current.minPoints)))
+      : 1;
 
   return { current, next, progressRatio };
 }
@@ -83,8 +83,8 @@ export function getDistanceKm(lat1, lon1, lat2, lon2) {
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }

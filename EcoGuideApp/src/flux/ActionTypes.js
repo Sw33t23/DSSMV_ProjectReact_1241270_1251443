@@ -1,20 +1,16 @@
 export const ActionTypes = {
-  // Estado global / UI
   APP_LOADING: 'APP_LOADING',
   APP_ERROR: 'APP_ERROR',
   CLEAR_ERROR: 'CLEAR_ERROR',
 
-  // Autenticação & Utilizadores (tabela: users)
   AUTH_SUCCESS: 'AUTH_SUCCESS',
   AUTH_LOGOUT: 'AUTH_LOGOUT',
   USER_POINTS_UPDATED: 'USER_POINTS_UPDATED',
   LEADERBOARD_LOADED: 'LEADERBOARD_LOADED',
 
-  // Ecopontos (tabela: ecopontos)
   ECOPONTOS_LOADED: 'ECOPONTOS_LOADED',
   ECOPONTO_SELECTED: 'ECOPONTO_SELECTED',
 
-  // Registos de Reciclagem CRUD (tabela: recycle_records)
   RECORDS_LOADED: 'RECORDS_LOADED',
   RECORD_CREATED: 'RECORD_CREATED',
   RECORD_UPDATED: 'RECORD_UPDATED',

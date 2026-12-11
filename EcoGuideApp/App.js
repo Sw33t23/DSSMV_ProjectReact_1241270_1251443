@@ -28,98 +28,98 @@ export default function App() {
 
   if (!state.currentUser) {
     return (
-      <AuthScreen
-        loading={state.loading}
-        error={state.error}
-        onAuthenticated={() => setActiveTab('home')}
-      />
+        <AuthScreen
+            loading={state.loading}
+            error={state.error}
+            onAuthenticated={() => setActiveTab('home')}
+        />
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <Text style={styles.topBarTitle}>EcoGuide</Text>
-        <TouchableOpacity onPress={() => EcoActions.logout()}>
-          <Text style={styles.logoutText}>Sair</Text>
-        </TouchableOpacity>
-      </View>
-
-      {state.error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{state.error}</Text>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.topBar}>
+          <Text style={styles.topBarTitle}>EcoGuide</Text>
+          <TouchableOpacity onPress={() => EcoActions.logout()}>
+            <Text style={styles.logoutText}>Sair</Text>
+          </TouchableOpacity>
         </View>
-      )}
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {activeTab === 'home' && (
-          <HomeScreen
-            user={state.currentUser}
-            onOpenLeaderboard={() => {
-              EcoActions.fetchLeaderboard();
-              setActiveTab('leaderboard');
-            }}
-          />
+        {state.error && (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorText}>{state.error}</Text>
+            </View>
         )}
 
-        {activeTab === 'ecopontos' && (
-          <EcopontosScreen
-            ecopontos={state.ecopontos}
-            selectedEcoponto={state.selectedEcoponto}
-            onSelectDone={() => setActiveTab('recycle')}
-          />
-        )}
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          {activeTab === 'home' && (
+              <HomeScreen
+                  user={state.currentUser}
+                  onOpenLeaderboard={() => {
+                    EcoActions.fetchLeaderboard();
+                    setActiveTab('leaderboard');
+                  }}
+              />
+          )}
 
-        {activeTab === 'recycle' && (
-          <RecycleScreen
-            selectedEcoponto={state.selectedEcoponto}
-            records={state.records}
-            loading={state.loading}
-          />
-        )}
+          {activeTab === 'ecopontos' && (
+              <EcopontosScreen
+                  ecopontos={state.ecopontos}
+                  selectedEcoponto={state.selectedEcoponto}
+                  onSelectDone={() => setActiveTab('recycle')}
+              />
+          )}
 
-        {activeTab === 'badges' && <BadgesScreen totalPoints={state.currentUser.total_points} />}
+          {activeTab === 'recycle' && (
+              <RecycleScreen
+                  selectedEcoponto={state.selectedEcoponto}
+                  records={state.records}
+                  loading={state.loading}
+              />
+          )}
 
-        {activeTab === 'leaderboard' && (
-          <LeaderboardScreen
-            leaderboard={state.leaderboard}
-            currentUserId={state.currentUser.id}
-          />
-        )}
-      </ScrollView>
+          {activeTab === 'badges' && <BadgesScreen totalPoints={state.currentUser.total_points} />}
 
-      <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('home')}>
-          <Text style={[styles.navText, activeTab === 'home' && styles.navTextActive]}>Início</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('ecopontos')}>
-          <Text style={[styles.navText, activeTab === 'ecopontos' && styles.navTextActive]}>
-            Ecopontos
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('recycle')}>
-          <Text style={[styles.navText, activeTab === 'recycle' && styles.navTextActive]}>
-            Reciclar
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('badges')}>
-          <Text style={[styles.navText, activeTab === 'badges' && styles.navTextActive]}>
-            Medalhas
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.navBtn}
-          onPress={() => {
-            EcoActions.fetchLeaderboard();
-            setActiveTab('leaderboard');
-          }}
-        >
-          <Text style={[styles.navText, activeTab === 'leaderboard' && styles.navTextActive]}>
-            Ranking
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+          {activeTab === 'leaderboard' && (
+              <LeaderboardScreen
+                  leaderboard={state.leaderboard}
+                  currentUserId={state.currentUser.id}
+              />
+          )}
+        </ScrollView>
+
+        <View style={styles.bottomNav}>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('home')}>
+            <Text style={[styles.navText, activeTab === 'home' && styles.navTextActive]}>InÃcio</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('ecopontos')}>
+            <Text style={[styles.navText, activeTab === 'ecopontos' && styles.navTextActive]}>
+              Ecopontos
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('recycle')}>
+            <Text style={[styles.navText, activeTab === 'recycle' && styles.navTextActive]}>
+              Reciclar
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('badges')}>
+            <Text style={[styles.navText, activeTab === 'badges' && styles.navTextActive]}>
+              Medalhas
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+              style={styles.navBtn}
+              onPress={() => {
+                EcoActions.fetchLeaderboard();
+                setActiveTab('leaderboard');
+              }}
+          >
+            <Text style={[styles.navText, activeTab === 'leaderboard' && styles.navTextActive]}>
+              Ranking
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
   );
 }
 
@@ -155,4 +155,3 @@ const styles = StyleSheet.create({
   navText: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
   navTextActive: { color: '#2e9e5b', fontWeight: '800' },
 });
-//ff
