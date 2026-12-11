@@ -159,3 +159,4 @@ const styles = StyleSheet.create({
   navText: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
   navTextActive: { color: '#2e9e5b', fontWeight: '800' },
 });
+//ss
