@@ -1,64 +1,153 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { EcoActions } from '../flux/EcoActions';
 import { getDistanceKm } from '../domain/ecoRules';
 
 export function EcopontosScreen({ ecopontos, selectedEcoponto, onSelectDone }) {
-  const handleFindNearest = async () => {
-    if (!ecopontos.length) {
-      Alert.alert('Sem ecopontos', 'Ainda não existem ecopontos na base de dados.');
-      return;
-    }
+  const [userLocation, setUserLocation] = useState(null);
+  const [region, setRegion] = useState(null);
+  const [locating, setLocating] = useState(true);
 
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permissão GPS', 'Ativa a localização para encontrar o ecoponto mais próximo.');
-      return;
-    }
-
-    const loc = await Location.getCurrentPositionAsync({});
-    const { latitude, longitude } = loc.coords;
-
-    let nearest = ecopontos[0];
-    let minDist = getDistanceKm(latitude, longitude, nearest.latitude, nearest.longitude);
-
-    for (const ep of ecopontos) {
-      const dist = getDistanceKm(latitude, longitude, ep.latitude, ep.longitude);
-      if (dist < minDist) {
-        minDist = dist;
-        nearest = ep;
+  const loadAroundUser = async (selectNearestAfter = false) => {
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permissão GPS', 'Ativa a localização para obter a tua posição real.');
+        setLocating(false);
+        return;
       }
-    }
 
-    EcoActions.selectEcoponto(nearest);
-    Alert.alert(
-      'Ecoponto Mais Próximo',
-      `${nearest.name} (${minDist.toFixed(2)} km). Selecionado para o registo!`
-    );
-    onSelectDone();
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const { latitude, longitude } = loc.coords;
+      const coords = { latitude, longitude };
+
+      setUserLocation(coords);
+      setRegion({
+        latitude,
+        longitude,
+        latitudeDelta: 0.03,
+        longitudeDelta: 0.03,
+      });
+
+      const found = await EcoActions.fetchNearbyEcopontos(latitude, longitude, 5000);
+
+      if (selectNearestAfter) {
+        if (!found || found.length === 0) {
+          Alert.alert(
+            'Sem ecopontos encontrados',
+            'Não foram devolvidos ecopontos nas proximidades da tua localização GPS atual.'
+          );
+          return;
+        }
+        const nearest = found[0];
+        setRegion({
+          latitude: Number(nearest.latitude),
+          longitude: Number(nearest.longitude),
+          latitudeDelta: 0.025,
+          longitudeDelta: 0.025,
+        });
+        EcoActions.selectEcoponto(nearest);
+        Alert.alert(
+          'Ecoponto Mais Próximo',
+          `${nearest.name} (${nearest.distanceKm.toFixed(2)} km da tua posição).`
+        );
+      }
+    } finally {
+      setLocating(false);
+    }
   };
+
+  useEffect(() => {
+    loadAroundUser(false);
+  }, []);
 
   return (
     <View>
-      <Text style={styles.sectionTitle}>📍 Ecopontos Disponíveis</Text>
+      <Text style={styles.sectionTitle}>📍 Ecopontos Perto de Ti (GPS)</Text>
 
-      <TouchableOpacity style={styles.primaryBtn} onPress={handleFindNearest}>
+      {locating && <ActivityIndicator style={{ marginVertical: 8 }} />}
+
+      {userLocation ? (
+        <Text style={styles.coordsText}>
+          Posição GPS atual: {userLocation.latitude.toFixed(5)}, {userLocation.longitude.toFixed(5)}
+        </Text>
+      ) : (
+        !locating && (
+          <Text style={styles.coordsText}>A aguardar localização GPS do dispositivo...</Text>
+        )
+      )}
+
+      {region && (
+        <View style={styles.mapWrapper}>
+          <MapView
+            style={styles.map}
+            region={region}
+            showsUserLocation
+            showsMyLocationButton
+          >
+            {ecopontos.map((ep, idx) => {
+              const lat = Number(ep.latitude);
+              const lon = Number(ep.longitude);
+              if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+              const isSelected = selectedEcoponto?.id === ep.id;
+              return (
+                <Marker
+                  key={String(ep.id ?? idx)}
+                  coordinate={{ latitude: lat, longitude: lon }}
+                  title={ep.name}
+                  description={ep.address || (isSelected ? 'Selecionado' : 'Toca para selecionar')}
+                  pinColor={isSelected ? '#15803d' : '#ef4444'}
+                  onCalloutPress={() => {
+                    EcoActions.selectEcoponto(ep);
+                    onSelectDone();
+                  }}
+                />
+              );
+            })}
+          </MapView>
+        </View>
+      )}
+
+      <TouchableOpacity style={styles.primaryBtn} onPress={() => loadAroundUser(true)}>
         <Text style={styles.primaryBtnText}>ECOPONTO MAIS PRÓXIMO (GPS)</Text>
       </TouchableOpacity>
 
-      {ecopontos.map((ep) => {
+      {ecopontos.map((ep, idx) => {
         const selected = selectedEcoponto?.id === ep.id;
+        const dist =
+          typeof ep.distanceKm === 'number'
+            ? ep.distanceKm
+            : userLocation &&
+              Number.isFinite(Number(ep.latitude)) &&
+              Number.isFinite(Number(ep.longitude))
+            ? getDistanceKm(
+                userLocation.latitude,
+                userLocation.longitude,
+                Number(ep.latitude),
+                Number(ep.longitude)
+              )
+            : null;
+
         return (
           <TouchableOpacity
-            key={ep.id}
+            key={String(ep.id ?? idx)}
             style={[styles.listItem, selected && styles.listItemSelected]}
             onPress={() => {
               EcoActions.selectEcoponto(ep);
               onSelectDone();
             }}
           >
-            <Text style={styles.itemTitle}>{ep.name}</Text>
+            <Text style={styles.itemTitle}>
+              {ep.name}
+              {typeof dist === 'number' ? ` • ${dist.toFixed(2)} km` : ''}
+            </Text>
+            {ep.address ? <Text style={styles.addressText}>{ep.address}</Text> : null}
             <Text style={styles.itemSub}>
               Lat: {Number(ep.latitude).toFixed(4)} | Lon: {Number(ep.longitude).toFixed(4)}
             </Text>
@@ -73,7 +162,17 @@ export function EcopontosScreen({ ecopontos, selectedEcoponto, onSelectDone }) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1b3a28', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1b3a28', marginBottom: 6 },
+  coordsText: { fontSize: 12, color: '#4b5563', marginBottom: 10 },
+  mapWrapper: {
+    height: 240,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  map: { flex: 1 },
   primaryBtn: {
     backgroundColor: '#2e9e5b',
     paddingVertical: 13,
@@ -90,6 +189,7 @@ const styles = StyleSheet.create({
   },
   listItemSelected: { borderWidth: 1.5, borderColor: '#2e9e5b', backgroundColor: '#f0fdf4' },
   itemTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  addressText: { fontSize: 12, color: '#374151', marginTop: 2 },
   itemSub: { fontSize: 12, color: '#2e9e5b', fontWeight: '600', marginTop: 2 },
   selectHint: { fontSize: 12, color: '#4b5563', marginTop: 4 },
 });

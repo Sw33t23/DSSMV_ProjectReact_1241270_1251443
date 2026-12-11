@@ -1,21 +1,80 @@
 import { Dispatcher } from './Dispatcher';
 import { ActionTypes } from './ActionTypes';
 import { supabase } from '../services/supabase';
-import { buildRecycleRecordPayload, calculateSacksPoints } from '../domain/ecoRules';
+import {
+  buildRecycleRecordPayload,
+  calculateSacksPoints,
+  getDistanceKm,
+  searchNearbyEcopontosFromMaps,
+} from '../domain/ecoRules';
 import { EcoStore } from './EcoStore';
+
+const SESSION_USER_ID_KEY = 'ecoguide_session_user_id';
+
+function saveSessionUserId(userId) {
+  try {
+    if (userId !== null && userId !== undefined) {
+      localStorage.setItem(SESSION_USER_ID_KEY, String(userId));
+    } else {
+      localStorage.removeItem(SESSION_USER_ID_KEY);
+    }
+  } catch (_) {
+    // Ignora caso o storage não esteja disponível
+  }
+}
+
+function readSessionUserId() {
+  try {
+    return localStorage.getItem(SESSION_USER_ID_KEY);
+  } catch (_) {
+    return null;
+  }
+}
 
 export const EcoActions = {
   clearError() {
     Dispatcher.dispatch({ type: ActionTypes.CLEAR_ERROR });
   },
 
-  // --- AUTENTICAÇÃO (tabela: users) ---
+  async restoreSession() {
+    const savedId = readSessionUserId();
+    if (!savedId) {
+      return false;
+    }
+
+    const numericId = /^\d+$/.test(String(savedId)) ? Number(savedId) : savedId;
+    Dispatcher.dispatch({ type: ActionTypes.APP_LOADING });
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', numericId)
+      .maybeSingle();
+
+    if (error || !data) {
+      saveSessionUserId(null);
+      Dispatcher.dispatch({ type: ActionTypes.AUTH_LOGOUT });
+      return false;
+    }
+
+    Dispatcher.dispatch({ type: ActionTypes.AUTH_SUCCESS, payload: data });
+    await Promise.all([
+      this.fetchEcopontos(),
+      this.fetchUserRecords(data.id),
+      this.fetchLeaderboard(),
+    ]);
+    return true;
+  },
+
   async login(username, password) {
     const cleanUser = (username || '').trim();
     const cleanPass = (password || '').trim();
 
     if (!cleanUser || !cleanPass) {
-      Dispatcher.dispatch({ type: ActionTypes.APP_ERROR, payload: 'Preenche utilizador e palavra-passe.' });
+      Dispatcher.dispatch({
+        type: ActionTypes.APP_ERROR,
+        payload: 'Preenche utilizador e palavra-passe.',
+      });
       return false;
     }
 
@@ -38,6 +97,7 @@ export const EcoActions = {
       return false;
     }
 
+    saveSessionUserId(data.id);
     Dispatcher.dispatch({ type: ActionTypes.AUTH_SUCCESS, payload: data });
     await Promise.all([
       this.fetchEcopontos(),
@@ -52,7 +112,10 @@ export const EcoActions = {
     const cleanPass = (password || '').trim();
 
     if (!cleanUser || !cleanPass) {
-      Dispatcher.dispatch({ type: ActionTypes.APP_ERROR, payload: 'Preenche utilizador e palavra-passe.' });
+      Dispatcher.dispatch({
+        type: ActionTypes.APP_ERROR,
+        payload: 'Preenche utilizador e palavra-passe.',
+      });
       return false;
     }
 
@@ -65,7 +128,10 @@ export const EcoActions = {
       .maybeSingle();
 
     if (existing) {
-      Dispatcher.dispatch({ type: ActionTypes.APP_ERROR, payload: 'Esse nome de utilizador já existe.' });
+      Dispatcher.dispatch({
+        type: ActionTypes.APP_ERROR,
+        payload: 'Esse nome de utilizador já existe.',
+      });
       return false;
     }
 
@@ -80,6 +146,7 @@ export const EcoActions = {
       return false;
     }
 
+    saveSessionUserId(data.id);
     Dispatcher.dispatch({ type: ActionTypes.AUTH_SUCCESS, payload: data });
     await Promise.all([
       this.fetchEcopontos(),
@@ -90,6 +157,7 @@ export const EcoActions = {
   },
 
   logout() {
+    saveSessionUserId(null);
     Dispatcher.dispatch({ type: ActionTypes.AUTH_LOGOUT });
   },
 
@@ -104,7 +172,6 @@ export const EcoActions = {
     }
   },
 
-  // --- ECOPONTOS (tabela: ecopontos) ---
   async fetchEcopontos() {
     const { data, error } = await supabase
       .from('ecopontos')
@@ -119,11 +186,54 @@ export const EcoActions = {
     Dispatcher.dispatch({ type: ActionTypes.ECOPONTOS_LOADED, payload: data || [] });
   },
 
+  async fetchNearbyEcopontos(latitude, longitude, radiusMeters = 5000) {
+    Dispatcher.dispatch({ type: ActionTypes.APP_LOADING });
+
+    const externalNearby = await searchNearbyEcopontosFromMaps(
+      latitude,
+      longitude,
+      radiusMeters
+    );
+
+    const dbEcopontos = (EcoStore.getState().ecopontos || [])
+      .filter((ep) => !ep.external)
+      .map((ep) => ({
+        ...ep,
+        distanceKm: getDistanceKm(
+          latitude,
+          longitude,
+          Number(ep.latitude),
+          Number(ep.longitude)
+        ),
+      }));
+
+    const combined = [...externalNearby];
+    for (const dbEp of dbEcopontos) {
+      const tooCloseToExternal = combined.some(
+        (ext) => getDistanceKm(ext.latitude, ext.longitude, dbEp.latitude, dbEp.longitude) < 0.03
+      );
+      if (!tooCloseToExternal && dbEp.distanceKm <= radiusMeters / 1000) {
+        combined.push(dbEp);
+      }
+    }
+
+    combined.sort((a, b) => a.distanceKm - b.distanceKm);
+
+    Dispatcher.dispatch({
+      type: ActionTypes.ECOPONTOS_LOADED,
+      payload:
+        combined.length > 0
+          ? combined
+          : dbEcopontos.sort((a, b) => a.distanceKm - b.distanceKm),
+    });
+
+    return combined;
+  },
+
   selectEcoponto(ecoponto) {
     Dispatcher.dispatch({ type: ActionTypes.ECOPONTO_SELECTED, payload: ecoponto });
   },
 
-  // --- REGISTOS DE RECICLAGEM CRUD (tabela: recycle_records) ---
   async fetchUserRecords(userId) {
     if (!userId) return;
     Dispatcher.dispatch({ type: ActionTypes.APP_LOADING });
@@ -147,12 +257,17 @@ export const EcoActions = {
     Dispatcher.dispatch({ type: ActionTypes.APP_LOADING });
 
     try {
+      const validEcopontoId =
+        typeof ecopontoId === 'number' || /^\d+$/.test(String(ecopontoId || ''))
+          ? Number(ecopontoId)
+          : null;
+
       const payload = buildRecycleRecordPayload({
         sacksYellow,
         sacksGreen,
         sacksBlue,
         userId: currentUser?.id,
-        ecopontoId,
+        ecopontoId: validEcopontoId,
       });
 
       const { data, error } = await supabase
